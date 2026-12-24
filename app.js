@@ -129,7 +129,7 @@ async function showPush() {
   }
   const show = sub => {
     btn.hidden = true;
-    say('Este dispositivo tiene los avisos activados. Falta guardar su código una sola vez.');
+    say('Este dispositivo tiene los avisos activados. Si ya guardaste el código, no tienes que hacer nada más.');
     $('sub-code').value = JSON.stringify(sub);
     $('code').hidden = false;
   };
