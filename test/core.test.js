@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { at, clock, darkWindow, decide, moonLight, rateNight, sunAltitude } from '../core.js';
+import { at, clock, darkWindow, decide, getHours, moonLight, rateNight, sunAltitude } from '../core.js';
 
 const LAT = 41.4, LON = 1.9;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} frente a ${b}`);
@@ -48,6 +48,21 @@ test('el tramo recomendado siempre llega a tres horas', () => {
     const n = rateNight(d, LAT, LON, hours);
     assert.ok(n.end - n.start >= 3 * 3600000);
   }
+});
+
+test('si Open-Meteo agota su límite usa MET Norway y rellena las horas', async () => {
+  const step = (time, low, gust) => ({ time, data: { instant: { details: {
+    cloud_area_fraction_low: low, cloud_area_fraction_medium: 0, cloud_area_fraction_high: 0,
+    air_temperature: 5, dew_point_temperature: 1, ...(gust && { wind_speed_of_gust: gust }) } } } });
+  const get = async url => url.includes('open-meteo') ? { ok: false, status: 429 } : { ok: true, json: async () => ({
+    properties: { timeseries: [step('2027-01-09T17:00:00Z', 0, 10), step('2027-01-09T18:00:00Z', 0), step('2027-01-10T00:00:00Z', 60)] } }) };
+  const { source, hours } = await getHours(LAT, LON, { get });
+  assert.equal(source, 'MET Norway');
+  assert.equal(hours.length, 8);
+  assert.equal(hours[0].gust, 36);
+  assert.equal(hours[4].low, 30);
+  assert.equal(hours[4].gust, null);
+  await assert.rejects(getHours(LAT, LON, { get: async () => ({ ok: false, status: 500 }) }), /Open-Meteo.*MET Norway/);
 });
 
 test('avisa con tiempo, hace seguimiento y no repite', () => {

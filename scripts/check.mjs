@@ -2,7 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import webpush from 'web-push';
 import { VAPID_PUBLIC_KEY } from '../config.js';
-import { addDays, decide, forecastUrl, LEVELS, localDate, parseForecast, rateNight } from '../core.js';
+import { addDays, decide, getHours, LEVELS, localDate, rateNight } from '../core.js';
 
 const root = new URL('../', import.meta.url);
 const read = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
@@ -26,9 +26,9 @@ if (TEST_PUSH === 'true') {
 
 const { spots } = await read('spots.json');
 const spot = spots.find(s => s.main) ?? spots[0];
-const res = await fetch(forecastUrl(spot.lat, spot.lon));
-if (!res.ok) throw new Error(`Open-Meteo respondió ${res.status}`);
-const hours = parseForecast(await res.json());
+// MET Norway exige que cada programa se identifique.
+const { source, hours } = await getHours(spot.lat, spot.lon, { headers: { 'User-Agent': `astrofoto/1.0 ${VAPID_SUBJECT ?? ''}`.trim() } });
+console.log('Pronóstico de', source);
 
 const now = Date.now(), today = localDate(now);
 const nights = Array.from({ length: 8 }, (_, i) => rateNight(addDays(today, i), spot.lat, spot.lon, hours));

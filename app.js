@@ -1,5 +1,5 @@
 import { VAPID_PUBLIC_KEY } from './config.js';
-import { LEVELS, addDays, at, clock, darkWindow, fmtDate, forecastUrl, isWeekend, localDate, parseForecast, rateNight, RULES } from './core.js';
+import { LEVELS, addDays, at, clock, darkWindow, fmtDate, getHours, isWeekend, localDate, rateNight, RULES } from './core.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -41,7 +41,7 @@ const facts = n => `<div class="facts">
   <div><b>${n.cloud ?? '–'}${n.cloud === null ? '' : ' %'}</b>nubes</div>
   <div><b>${Math.round(n.light * 100)} %</b>luna</div>
   <div><b>${n.temp ?? '–'}${n.temp === undefined ? '' : '°'}</b>mínima</div>
-  <div><b>${n.gust ?? '–'}</b>km/h racha</div></div>
+  <div><b>${n.gust ?? n.wind ?? '–'}</b>km/h ${n.gust == null && n.wind != null ? 'viento' : 'racha'}</div></div>
   ${n.dewRisk ? '<p class="note" style="margin:12px 0 0">Riesgo de rocío: lleva la cinta calefactora.</p>' : ''}`;
 
 // ---- Noches ----
@@ -49,9 +49,7 @@ const facts = n => `<div class="facts">
 async function loadHours(spot) {
   const key = `hours:${spot.lat},${spot.lon}`;
   try {
-    const r = await fetch(forecastUrl(spot.lat, spot.lon));
-    if (!r.ok) throw new Error(r.status);
-    const data = { at: Date.now(), hours: parseForecast(await r.json()) };
+    const data = { at: Date.now(), ...await getHours(spot.lat, spot.lon) };
     store.set(key, JSON.stringify(data));
     return data;
   } catch {
@@ -62,7 +60,7 @@ async function loadHours(spot) {
 
 async function showNights(spot) {
   $('place').textContent = spot.name;
-  const { hours, at: when, old, failed } = await loadHours(spot);
+  const { hours, source, at: when, old, failed } = await loadHours(spot);
   const today = localDate(Date.now());
   const nights = Array.from({ length: 9 }, (_, i) => rateNight(addDays(today, i), spot.lat, spot.lon, hours));
   const best = [...nights].filter(n => n.level >= 2)
@@ -78,7 +76,7 @@ async function showNights(spot) {
   $('hero').innerHTML = `<div class="big">${best ? '' : '<p class="note">Esta noche</p>'}${strip(main, hours)}${facts(main)}</div>`;
   $('list').innerHTML = nights.map(n => `<details><summary><span><span class="cap" style="display:block">${esc(n.date === today ? 'Esta noche' : fmtDate(n.date))}</span>
     <small>${esc(n.reason)}</small></span>${label(n)}</summary><p class="note">${span(n)}</p>${strip(n, hours)}${facts(n)}</details>`).join('');
-  $('stamp').textContent = failed ? '' : `${old ? 'Sin conexión: datos guardados' : 'Actualizado'} a las ${clock(when)}.`;
+  $('stamp').textContent = failed ? '' : `Pronóstico de ${source}. ${old ? 'Sin conexión: datos guardados' : 'Actualizado'} a las ${clock(when)}.`;
 
   const free = [];
   for (let i = 0; i < 120 && free.length < 10; i++) {
@@ -96,7 +94,7 @@ async function showNights(spot) {
 let map;
 function showMap(spots, choose) {
   const real = spots.filter(s => !s.provisional);
-  $('mapnote').textContent = real.length ? 'Toca un spot para ver cómo llegar o usar su pronóstico.'
+  $('mapnote').textContent = real.length ? 'Son candidatos sin visitar. Los minutos son sin tráfico y la oscuridad del cielo sale de un modelo: cuanto más alto el SQM, más oscuro.'
     : 'Todavía no hay spots guardados. Aparecerán aquí cuando termine la búsqueda.';
   if (map) return map.invalidateSize();
   map = L.map('map').setView([41.4, 1.9], 10);
@@ -107,8 +105,10 @@ function showMap(spots, choose) {
   }
   if (real.length) map.fitBounds(real.map(s => [s.lat, s.lon]), { padding: [40, 40], maxZoom: 12 });
   $('spots').innerHTML = real.map((s, i) => `<div class="spot"><h3>${esc(s.name)}</h3>
-    <p>${[s.minutes && `${s.minutes} min en coche`, s.altitude && `${s.altitude} m de altitud`, s.sky && `cielo ${s.sky}`].filter(Boolean).map(esc).join(' · ')}</p>
-    ${s.notes ? `<p>${esc(s.notes)}</p>` : ''}
+    <p>${[s.town, s.kind].filter(Boolean).map(esc).join(' · ')}</p>
+    <p>${[s.minutes && `${s.minutes} min en coche`, s.altitude && `${s.altitude} m de altitud`, s.sqm && `cielo ${String(s.sqm).replace('.', ',')} SQM estimado`].filter(Boolean).map(esc).join(' · ')}</p>
+    ${[s.notes, s.access].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
+    ${s.check ? `<p><b class="l1">Por comprobar:</b> ${esc(s.check)}</p>` : ''}
     <div class="row"><a class="btn" href="https://maps.apple.com/?daddr=${+s.lat},${+s.lon}&dirflg=d">Cómo llegar</a>
     <button data-i="${i}">Ver pronóstico aquí</button></div></div>`).join('');
   $('spots').onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(real[b.dataset.i]); };

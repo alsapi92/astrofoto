@@ -11,6 +11,7 @@ export const RULES = {
   cloudGood: 30,       // % medio de nubes para "buena"
   cloudMaybe: 55,      // % medio de nubes para "dudosa"
   gustMax: 40,         // km/h de racha que baja un nivel
+  windMax: 25,         // km/h de viento medio que baja un nivel si no hay dato de rachas
 };
 
 const rad = Math.PI / 180;
@@ -144,6 +145,48 @@ export const forecastUrl = (lat, lon) => 'https://api.open-meteo.com/v1/forecast
   hourly: 'cloud_cover_low,cloud_cover_mid,cloud_cover_high,temperature_2m,dew_point_2m,wind_gusts_10m',
 });
 
+// MET Norway da pasos de 1 h al principio y de 6 h después: se rellenan las horas intermedias.
+export function parseMet(json) {
+  const raw = json.properties.timeseries.map(({ time, data: { instant: { details: d } } }) => ({
+    t: Date.parse(time),
+    low: d.cloud_area_fraction_low, mid: d.cloud_area_fraction_medium, high: d.cloud_area_fraction_high,
+    temp: d.air_temperature, dew: d.dew_point_temperature,
+    gust: d.wind_speed_of_gust === undefined ? null : d.wind_speed_of_gust * 3.6,
+    wind: d.wind_speed === undefined ? null : d.wind_speed * 3.6,
+  })).filter(x => [x.low, x.mid, x.high].every(Number.isFinite));
+  const out = [];
+  raw.forEach((a, i) => {
+    const b = raw[i + 1];
+    const n = b ? Math.round((b.t - a.t) / 3600000) : 1;
+    for (let k = 0; k < n; k++) {
+      const mix = key => a[key] === null || (k && b[key] === null) ? null : k ? a[key] + (b[key] - a[key]) * k / n : a[key];
+      out.push({ t: a.t + k * 3600000, low: mix('low'), mid: mix('mid'), high: mix('high'), temp: mix('temp'), dew: mix('dew'), gust: mix('gust'), wind: mix('wind') });
+    }
+  });
+  return out;
+}
+
+const metUrl = (lat, lon) =>
+  `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${(+lat).toFixed(3)}&lon=${(+lon).toFixed(3)}`;
+
+// Open-Meteo primero; si falla o ha agotado su límite diario, MET Norway.
+export async function getHours(lat, lon, { headers, get = fetch } = {}) {
+  const errors = [];
+  for (const [source, url, parse, options] of [
+    ['Open-Meteo', forecastUrl(lat, lon), parseForecast, {}],
+    ['MET Norway', metUrl(lat, lon), parseMet, headers ? { headers } : {}],
+  ]) {
+    try {
+      const r = await get(url, { ...options, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error(`respondió ${r.status}`);
+      const hours = parse(await r.json());
+      if (!hours.length) throw new Error('no trae datos');
+      return { source, hours };
+    } catch (e) { errors.push(`${source}: ${e.message}`); }
+  }
+  throw new Error(errors.join('; '));
+}
+
 export const LEVELS = ['mala', 'dudosa', 'buena', 'muy buena'];
 
 export function rateNight(date, lat, lon, hours, rules = RULES) {
@@ -178,16 +221,24 @@ export function rateNight(date, lat, lon, hours, rules = RULES) {
   out.cloud = Math.round(pick.cloud);
   out.start = pick.start;
   out.end = pick.end;
-  out.gust = Math.round(Math.max(...part.map(h => h.gust ?? 0)));
+  const top = key => {
+    const v = part.map(h => h[key]).filter(Number.isFinite);
+    return v.length ? Math.round(Math.max(...v)) : null;
+  };
+  out.gust = top('gust');
+  out.wind = top('wind');
   out.temp = Math.round(Math.min(...part.map(h => h.temp ?? 99)));
   out.dewRisk = part.some(h => h.temp - h.dew < 2);
   out.reason = ['Demasiadas nubes', 'Nubes a ratos', 'Pocas nubes', 'Cielo despejado'][out.level];
-  if (out.gust > rules.gustMax && out.level > 0) {
+  const windy = out.gust !== null ? out.gust > rules.gustMax : out.wind > rules.windMax;
+  if (windy && out.level > 0) {
     out.level--;
-    out.reason += `, pero con rachas de ${out.gust} km/h`;
+    out.reason += `, pero con ${windText(out)}`;
   }
   return out;
 }
+
+export const windText = n => n.gust != null ? `rachas de ${n.gust} km/h` : n.wind != null ? `viento de ${n.wind} km/h` : '';
 
 export function fmtHours(h) {
   const m = Math.round(h * 6) * 10, hh = Math.floor(m / 60), mm = m % 60;
@@ -210,7 +261,7 @@ export function decide(nights, state, now) {
     if (n.level === null) { if (seen) next[n.date] = seen; continue; }
     const when = ahead === 0 ? 'Esta noche' : ahead === 1 ? 'Mañana por la noche' : `Noche del ${fmtDate(n.date)}`;
     const detail = n.cloud === null ? n.reason
-      : `${n.reason}, ${n.cloud} % de nubes. Oscuridad de ${clock(n.start)} a ${clock(n.end)}, mínima de ${n.temp} °C, rachas de ${n.gust} km/h${n.dewRisk ? ', riesgo de rocío' : ''}.`;
+      : `${n.reason}, ${n.cloud} % de nubes. Oscuridad de ${clock(n.start)} a ${clock(n.end)}, mínima de ${n.temp} °C${windText(n) && `, ${windText(n)}`}${n.dewRisk ? ', riesgo de rocío' : ''}.`;
     if (!seen) {
       const worth = n.level === 3 && (n.weekend ? ahead <= 6 : ahead <= 2);
       if (worth) {

@@ -1,5 +1,70 @@
 {
   "spots": [
-    { "name": "Zona de referencia", "lat": 41.4, "lon": 1.9, "main": true, "provisional": true }
+    {
+      "name": "El Circell (Les Gunyoles)",
+      "town": "Avinyonet del Penedès",
+      "lat": 41.35511,
+      "lon": 1.78511,
+      "altitude": 357,
+      "minutes": 44,
+      "sqm": 19.55,
+      "kind": "recomendado",
+      "access": "N-340 y BV-2412, con unos 200 m finales por un camino sin nombre. No pasa por puertos del Garraf.",
+      "notes": "Vista de 360 grados entre viñas, olivos y melocotoneros (miravinya.cat).",
+      "check": "Sitio para aparcar, firme de los últimos 200 m, luces cercanas.",
+      "main": true
+    },
+    {
+      "name": "Can Grau / Observatori del Garraf",
+      "town": "Olivella",
+      "lat": 41.30663,
+      "lon": 1.83839,
+      "altitude": 332,
+      "minutes": 51,
+      "sqm": 19.74,
+      "kind": "alternativa",
+      "access": "C-32, C-15B, BV-2111 y 3,5 km de pista forestal asfaltada (GA-103) desde Olivella.",
+      "notes": "Observatorio astronómico en el mismo punto; el entorno lo recomienda surtdecasa.cat.",
+      "check": "Si la pista está abierta (hay avisos de obras sin fecha confirmada) y si se puede aparcar de noche: el aparcamiento es de la casa de colonias."
+    },
+    {
+      "name": "La Bardera",
+      "town": "Subirats",
+      "lat": 41.40249,
+      "lon": 1.7907,
+      "altitude": 270,
+      "minutes": 40,
+      "sqm": 19.46,
+      "kind": "alternativa",
+      "access": "AP-7, BP-2427 y Camí de Can Rossell de la Costa. Los últimos 375 m aprox. no los cubre el cálculo de ruta.",
+      "notes": "Mirador entre viñas junto a una masía. Relieve de unos 10 grados al este y sureste.",
+      "check": "Aparcamiento, firme del tramo final, luces de la masía."
+    },
+    {
+      "name": "La Cadira",
+      "town": "Torrelavit",
+      "lat": 41.44111,
+      "lon": 1.70283,
+      "altitude": 305,
+      "minutes": 43,
+      "sqm": 19.76,
+      "kind": "alternativa",
+      "access": "AP-7, BV-2244 y BP-2151. Los últimos 655 m aprox. no los cubre el cálculo de ruta.",
+      "notes": "Vista de 360 grados; viñas, pero también bosque de pinos y encinas alrededor (miravinya.cat).",
+      "check": "Si el coche llega cerca, aparcamiento, árboles junto al punto."
+    },
+    {
+      "name": "Balcó del Penedès",
+      "town": "Font-rubí",
+      "lat": 41.43634,
+      "lon": 1.58841,
+      "altitude": 661,
+      "minutes": 61,
+      "sqm": 20.38,
+      "kind": "noches especiales",
+      "access": "AP-7, BP-2121, BP-2126 y Carretera de Font-rubí; el cálculo de ruta llega a 9 m del mirador.",
+      "notes": "Panorámica abierta hasta el mar (miravinya.cat). Fuera del límite de 40 min.",
+      "check": "Aparcamiento y luces cercanas."
+    }
   ]
 }
