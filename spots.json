@@ -1,6 +1,19 @@
 {
   "spots": [
     {
+      "name": "Mirador Zowi",
+      "town": "Parque del Garraf",
+      "lat": 41.28347,
+      "lon": 1.873394,
+      "altitude": 366,
+      "minutes": 39,
+      "sqm": 19.68,
+      "kind": "guardado por ti",
+      "access": "C-32 y casi 8 km por la carretera del Rat Penat, con curvas cerradas y rampas fuertes.",
+      "check": "Sitio para aparcar de noche; el parque puede cerrar por riesgo de incendio.",
+      "main": true
+    },
+    {
       "name": "Pista de Sitges (Garraf)",
       "town": "Parque del Garraf",
       "lat": 41.268,
@@ -11,67 +24,6 @@
       "kind": "guardado por ti",
       "access": "C-32 hasta Sitges y unos 2 km finales por la pista de Sitges al Parque del Garraf.",
       "check": "Firme de la pista y si se puede circular y aparcar de noche."
-    },
-    {
-      "name": "Pla de Querol (Garraf)",
-      "town": "Sitges",
-      "lat": 41.28239,
-      "lon": 1.90842,
-      "altitude": 475,
-      "minutes": 30,
-      "sqm": 19.48,
-      "kind": "recomendado",
-      "access": "C-32 y unos 4 km de subida por la carretera del Rat Penat: asfaltada, con curvas cerradas y rampas de alrededor del 20 %.",
-      "notes": "Área de aparcamiento del parque, con horizonte sur despejado.",
-      "who": "Astrofels fotografía nebulosas desde aquí (entradas de 2023 y 2026).",
-      "source": "https://astrofels.blogspot.com/2023/06/rafa-imagen-curso.html",
-      "check": "Si te compensa la carretera; el parque puede cerrar por riesgo de incendio.",
-      "main": true
-    },
-    {
-      "name": "La Pleta (Garraf)",
-      "town": "Sitges",
-      "lat": 41.27473,
-      "lon": 1.91475,
-      "altitude": 356,
-      "minutes": 28,
-      "sqm": 19.48,
-      "kind": "alternativa",
-      "access": "C-32 y unos 2,7 km de subida por la carretera del Rat Penat, con curvas cerradas y rampas fuertes.",
-      "notes": "Junto al centro de información del parque, horizonte sur despejado.",
-      "who": "Astrofels fotografía desde aquí (entradas de 2010, 2022 y 2023).",
-      "source": "https://astrofels.blogspot.com/2023/08/un-fantasma-dificil-de-ver-y-de.html",
-      "check": "Sitio exacto para aparcar de noche; el parque puede cerrar por riesgo de incendio."
-    },
-    {
-      "name": "Bosc de les Creus",
-      "town": "El Bruc",
-      "lat": 41.64327,
-      "lon": 1.75778,
-      "altitude": 506,
-      "minutes": 47,
-      "sqm": 20.24,
-      "kind": "alternativa",
-      "access": "A-2 hasta El Bruc y BP-1101.",
-      "notes": "Zona de bosque quemado en 2015. Se deja el coche en el arcén, junto a la carretera.",
-      "who": "Tres fichas de fotógrafos nocturnos en Subexpuesta.",
-      "source": "https://subexpuesta.com/localizaciones/barraca-cruces-quemadas-ijxlk0/",
-      "check": "Espacio seguro para montar lejos del arcén, vegetación actual."
-    },
-    {
-      "name": "Coll d'Estenalles (Sant Llorenç del Munt)",
-      "town": "Matadepera / Mura",
-      "lat": 41.67035,
-      "lon": 1.99483,
-      "altitude": 888,
-      "minutes": 57,
-      "sqm": 20.05,
-      "kind": "noches especiales",
-      "access": "A-2, B-40 y unos 10 km de carretera de montaña (BV-1221) desde Matadepera.",
-      "notes": "Collado con aparcamiento del parque natural, reformado en 2026.",
-      "who": "Recomendado en el foro Canonistas; la Agrupació Astronòmica de Terrassa ha hecho allí una salida de observación.",
-      "source": "https://www.canonistas.com/foros/t/via-lactea-cerca-de-barcelona.598563/",
-      "check": "Si se puede aparcar de noche tras las obras de 2026 y punto exacto para montar. Coordenadas aproximadas: punto más alto de la carretera."
     }
   ]
 }
