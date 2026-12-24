@@ -1,0 +1,5 @@
+{
+  "spots": [
+    { "name": "Zona de referencia", "lat": 41.4, "lon": 1.9, "main": true, "provisional": true }
+  ]
+}

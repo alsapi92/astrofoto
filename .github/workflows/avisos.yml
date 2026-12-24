@@ -1,0 +1,41 @@
+name: Avisos de astrofoto
+
+on:
+  schedule:
+    # Hora UTC. En España: 9:10 y 16:10 en invierno, 10:10 y 17:10 en verano.
+    - cron: '10 8 * * *'
+    - cron: '10 15 * * *'
+  workflow_dispatch:
+    inputs:
+      test_push:
+        description: Enviar solo un aviso de prueba
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency: avisos
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node scripts/check.mjs
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_SUBJECT: https://github.com/${{ github.repository }}
+          TEST_PUSH: ${{ inputs.test_push }}
+      - name: Guardar las noches ya avisadas
+        run: |
+          git diff --quiet data/state.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Actualizar noches avisadas" data/state.json
+          git push

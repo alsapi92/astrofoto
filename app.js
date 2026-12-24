@@ -1,0 +1,188 @@
+import { VAPID_PUBLIC_KEY } from './config.js';
+import { LEVELS, addDays, at, clock, darkWindow, fmtDate, forecastUrl, isWeekend, localDate, parseForecast, rateNight, RULES } from './core.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
+};
+
+// ---- Dibujo de una noche: cielo arriba, nubes debajo ----
+
+function strip(n, hours) {
+  const W = 340, from = at(n.date, 17), to = at(addDays(n.date, 1), 8), x = t => (t - from) / (to - from) * W;
+  const w = (W / (n.steps.length - 1) + 0.6).toFixed(2);
+  const sky = n.steps.slice(0, -1).map(s => {
+    const day = Math.min(1, Math.max(0, (s.sun + 18) / 20));
+    const moon = s.moon > 0 && n.light > RULES.thinMoon ? n.light * Math.min(1, 0.35 + s.moon / 40) : 0;
+    return `<rect x="${x(s.t).toFixed(1)}" y="0" width="${w}" height="34" fill="#050a08"/>`
+      + (moon ? `<rect x="${x(s.t).toFixed(1)}" y="0" width="${w}" height="34" fill="#d9cfae" opacity="${(moon * 0.75).toFixed(2)}"/>` : '')
+      + (day ? `<rect x="${x(s.t).toFixed(1)}" y="0" width="${w}" height="34" fill="#5fa3b8" opacity="${day.toFixed(2)}"/>` : '');
+  }).join('');
+  const clouds = hours.filter(h => h.t >= from && h.t < to).map(h => {
+    const c = Math.max(h.low, h.mid, h.high * 0.8), y = 24 * c / 100;
+    return `<rect x="${x(h.t).toFixed(1)}" y="${(66 - y).toFixed(1)}" width="${(W / 15 - 1).toFixed(1)}" height="${y.toFixed(1)}" fill="#8fa39a"/>`;
+  }).join('');
+  const win = n.start && n.end > n.start
+    ? `<rect x="${x(n.start).toFixed(1)}" y="1" width="${(x(n.end) - x(n.start)).toFixed(1)}" height="32" rx="4" fill="none" stroke="#8fe3b4" stroke-width="2"/>` : '';
+  const ticks = [18, 21, 24, 27, 30].map(h => {
+    const t = h < 24 ? at(n.date, h) : at(addDays(n.date, 1), h - 24);
+    return `<text x="${x(t).toFixed(1)}" y="84" text-anchor="middle">${h % 24}h</text>`;
+  }).join('');
+  return `<svg class="strip" viewBox="0 0 ${W} 88" role="img" aria-label="Cielo y nubes de 17 a 8 h">${sky}${win}
+    <line x1="0" x2="${W}" y1="66" y2="66" stroke="#263a34"/>${clouds}${ticks}</svg>`;
+}
+
+const label = n => n.level === null ? '<span class="level ln">Sin datos</span>'
+  : `<span class="level l${n.level}">${LEVELS[n.level][0].toUpperCase() + LEVELS[n.level].slice(1)}</span>`;
+const span = n => n.start && n.hours >= 0.5 ? `Oscuro de ${clock(n.start)} a ${clock(n.end)}` : 'Sin oscuridad útil';
+const facts = n => `<div class="facts">
+  <div><b>${n.cloud ?? '–'}${n.cloud === null ? '' : ' %'}</b>nubes</div>
+  <div><b>${Math.round(n.light * 100)} %</b>luna</div>
+  <div><b>${n.temp ?? '–'}${n.temp === undefined ? '' : '°'}</b>mínima</div>
+  <div><b>${n.gust ?? '–'}</b>km/h racha</div></div>
+  ${n.dewRisk ? '<p class="note" style="margin:12px 0 0">Riesgo de rocío: lleva la cinta calefactora.</p>' : ''}`;
+
+// ---- Noches ----
+
+async function loadHours(spot) {
+  const key = `hours:${spot.lat},${spot.lon}`;
+  try {
+    const r = await fetch(forecastUrl(spot.lat, spot.lon));
+    if (!r.ok) throw new Error(r.status);
+    const data = { at: Date.now(), hours: parseForecast(await r.json()) };
+    store.set(key, JSON.stringify(data));
+    return data;
+  } catch {
+    const old = JSON.parse(store.get(key) ?? 'null');
+    return old ? { ...old, old: true } : { hours: [], failed: true };
+  }
+}
+
+async function showNights(spot) {
+  $('place').textContent = spot.name;
+  const { hours, at: when, old, failed } = await loadHours(spot);
+  const today = localDate(Date.now());
+  const nights = Array.from({ length: 9 }, (_, i) => rateNight(addDays(today, i), spot.lat, spot.lon, hours));
+  const best = [...nights].filter(n => n.level >= 2)
+    .sort((a, b) => b.level - a.level || b.weekend - a.weekend || a.date.localeCompare(b.date))[0];
+
+  $('headline').textContent = failed ? 'No se ha podido consultar el pronóstico'
+    : !best ? 'Ninguna noche buena a la vista'
+    : best.date === today ? `Esta noche es ${LEVELS[best.level]}`
+    : `${fmtDate(best.date)[0].toUpperCase() + fmtDate(best.date).slice(1)}, noche ${LEVELS[best.level]}`;
+  $('sub').textContent = failed ? 'Comprueba la conexión y vuelve a abrir la app. La luna sí está calculada.'
+    : best ? `${best.reason}. ${span(best)}.` : 'Te avisaré en cuanto cambie la previsión.';
+  const main = best ?? nights[0];
+  $('hero').innerHTML = `<div class="big">${best ? '' : '<p class="note">Esta noche</p>'}${strip(main, hours)}${facts(main)}</div>`;
+  $('list').innerHTML = nights.map(n => `<details><summary><span><span class="cap" style="display:block">${esc(n.date === today ? 'Esta noche' : fmtDate(n.date))}</span>
+    <small>${esc(n.reason)}</small></span>${label(n)}</summary><p class="note">${span(n)}</p>${strip(n, hours)}${facts(n)}</details>`).join('');
+  $('stamp').textContent = failed ? '' : `${old ? 'Sin conexión: datos guardados' : 'Actualizado'} a las ${clock(when)}.`;
+
+  const free = [];
+  for (let i = 0; i < 120 && free.length < 10; i++) {
+    const d = addDays(today, i);
+    if (!isWeekend(d)) continue;
+    const w = darkWindow(d, spot.lat, spot.lon);
+    if (w.hours >= RULES.minHours) free.push(w);
+  }
+  $('moonless').innerHTML = free.map(w =>
+    `<li><span class="cap">${fmtDate(w.date)}</span><span>${clock(w.start)}–${clock(w.end)}</span></li>`).join('');
+}
+
+// ---- Mapa ----
+
+let map;
+function showMap(spots, choose) {
+  const real = spots.filter(s => !s.provisional);
+  $('mapnote').textContent = real.length ? 'Toca un spot para ver cómo llegar o usar su pronóstico.'
+    : 'Todavía no hay spots guardados. Aparecerán aquí cuando termine la búsqueda.';
+  if (map) return map.invalidateSize();
+  map = L.map('map').setView([41.4, 1.9], 10);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+  for (const s of real) {
+    L.marker([s.lat, s.lon], { icon: L.divIcon({ className: 'pin', iconSize: [22, 22] }), title: s.name })
+      .addTo(map).bindPopup(`<b>${esc(s.name)}</b><br>Spot para astrofoto`);
+  }
+  if (real.length) map.fitBounds(real.map(s => [s.lat, s.lon]), { padding: [40, 40], maxZoom: 12 });
+  $('spots').innerHTML = real.map((s, i) => `<div class="spot"><h3>${esc(s.name)}</h3>
+    <p>${[s.minutes && `${s.minutes} min en coche`, s.altitude && `${s.altitude} m de altitud`, s.sky && `cielo ${s.sky}`].filter(Boolean).map(esc).join(' · ')}</p>
+    ${s.notes ? `<p>${esc(s.notes)}</p>` : ''}
+    <div class="row"><a class="btn" href="https://maps.apple.com/?daddr=${+s.lat},${+s.lon}&dirflg=d">Cómo llegar</a>
+    <button data-i="${i}">Ver pronóstico aquí</button></div></div>`).join('');
+  $('spots').onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(real[b.dataset.i]); };
+}
+
+// ---- Avisos ----
+
+const installed = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const keyBytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+async function showPush() {
+  const btn = $('enable'), say = t => { $('pushstate').textContent = t; };
+  if (!('PushManager' in window) || !('serviceWorker' in navigator)) {
+    btn.hidden = true;
+    say(installed() ? 'Este dispositivo no admite avisos. Hace falta iOS 16.4 o posterior.'
+      : 'Primero instala la app: en Safari, toca Compartir y luego «Añadir a pantalla de inicio». Ábrela desde el icono y vuelve aquí.');
+    return;
+  }
+  const show = sub => {
+    btn.hidden = true;
+    say('Este dispositivo tiene los avisos activados. Falta guardar su código una sola vez.');
+    $('sub-code').value = JSON.stringify(sub);
+    $('code').hidden = false;
+  };
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (sub) return show(sub);
+  say('Los avisos están desactivados en este dispositivo.');
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      if (await Notification.requestPermission() !== 'granted') {
+        say('No has dado permiso. Puedes cambiarlo en Ajustes > Notificaciones > Astrofoto.');
+        return;
+      }
+      show(await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }));
+    } catch (e) {
+      say(`No se han podido activar los avisos: ${e.message}`);
+    } finally { btn.disabled = false; }
+  };
+}
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('sub-code').value); $('copy').textContent = 'Copiado'; }
+  catch { $('sub-code').select(); }
+};
+
+const setRed = on => {
+  document.documentElement.classList.toggle('red', on);
+  $('red').setAttribute('aria-pressed', on);
+  $('red').textContent = on ? 'Quitar pantalla roja' : 'Activar pantalla roja';
+  store.set('red', on ? '1' : '');
+};
+$('red').onclick = () => setRed(!document.documentElement.classList.contains('red'));
+setRed(store.get('red') === '1');
+
+// ---- Arranque ----
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.error(e));
+
+const { spots } = await (await fetch('spots.json')).json();
+let current = spots.find(s => s.name === store.get('spot')) ?? spots.find(s => s.main) ?? spots[0];
+const choose = s => { current = s; store.set('spot', s.name); showNights(s); location.hash = 'noches'; scrollTo(0, 0); };
+
+function route() {
+  const view = ['noches', 'mapa', 'avisos'].find(v => '#' + v === location.hash) ?? 'noches';
+  for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== view;
+  for (const a of document.querySelectorAll('nav a')) a.toggleAttribute('aria-current', a.hash === '#' + view);
+  if (view === 'mapa') showMap(spots, choose);
+  if (view === 'avisos') showPush();
+}
+addEventListener('hashchange', route);
+route();
+showNights(current);
+let last = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - last > 1800000) { last = Date.now(); showNights(current); }
+});

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Astrofoto</title>
+<meta name="theme-color" content="#0b1512">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Astrofoto">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" href="icons/192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <section id="noches">
+    <header>
+      <p id="place"></p>
+      <h1 id="headline">Consultando el cielo…</h1>
+      <p id="sub"></p>
+    </header>
+    <div id="hero"></div>
+    <h2>Próximas noches</h2>
+    <div id="list"></div>
+    <h2>Próximos findes sin luna</h2>
+    <p class="note">Noches de viernes y sábado con al menos 3 horas oscuras antes de la madrugada. Las nubes se sabrán unos días antes.</p>
+    <ul id="moonless"></ul>
+    <p class="note">Pronóstico de <a href="https://open-meteo.com/">Open-Meteo</a>. <span id="stamp"></span></p>
+  </section>
+  <section id="mapa" hidden>
+    <h1>Spots para astrofoto</h1>
+    <p id="mapnote" class="note"></p>
+    <div id="map"></div>
+    <div id="spots"></div>
+  </section>
+  <section id="avisos" hidden>
+    <h1>Avisos</h1>
+    <p id="pushstate"></p>
+    <button id="enable" class="primary">Activar avisos</button>
+    <div id="code" hidden>
+      <p>Copia este código. Es la dirección de avisos de tu iPhone y hay que guardarla en el repositorio como <b>PUSH_SUBSCRIPTION</b>.</p>
+      <textarea id="sub-code" readonly rows="5" aria-label="Código de avisos"></textarea>
+      <button id="copy">Copiar código</button>
+    </div>
+    <h2>Cuándo te avisa</h2>
+    <ul class="plain">
+      <li>Hasta 6 días antes si una noche de viernes o sábado pinta muy buena.</li>
+      <li>Hasta 2 días antes si es entre semana.</li>
+      <li>Después, cada mañana y la tarde del mismo día, con la previsión actualizada.</li>
+      <li>También si la previsión de esa noche mejora o empeora.</li>
+    </ul>
+    <h2>Pantalla roja</h2>
+    <p>Para no perder la adaptación a la oscuridad mientras estás en el campo.</p>
+    <button id="red" aria-pressed="false">Activar pantalla roja</button>
+  </section>
+</main>
+<nav>
+  <a href="#noches">Noches</a><a href="#mapa">Mapa</a><a href="#avisos">Avisos</a>
+</nav>
+<script src="vendor/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
