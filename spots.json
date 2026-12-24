@@ -1,6 +1,18 @@
 {
   "spots": [
     {
+      "name": "Pista de Sitges (Garraf)",
+      "town": "Parque del Garraf",
+      "lat": 41.268,
+      "lon": 1.841758,
+      "altitude": 241,
+      "minutes": 58,
+      "sqm": 19.65,
+      "kind": "guardado por ti",
+      "access": "C-32 hasta Sitges y unos 2 km finales por la pista de Sitges al Parque del Garraf.",
+      "check": "Firme de la pista y si se puede circular y aparcar de noche."
+    },
+    {
       "name": "Pla de Querol (Garraf)",
       "town": "Sitges",
       "lat": 41.28239,

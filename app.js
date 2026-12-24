@@ -94,7 +94,7 @@ async function showNights(spot) {
 let map;
 function showMap(spots, choose) {
   const real = spots.filter(s => !s.provisional);
-  $('mapnote').textContent = real.length ? 'Son candidatos sin visitar. Los minutos son sin tráfico y la oscuridad del cielo sale de un modelo: cuanto más alto el SQM, más oscuro.'
+  $('mapnote').textContent = real.length ? 'Los que no has guardado tú son candidatos sin visitar. Los minutos son sin tráfico y la oscuridad del cielo sale de un modelo: cuanto más alto el SQM, más oscuro.'
     : 'Todavía no hay spots guardados. Aparecerán aquí cuando termine la búsqueda.';
   if (map) return map.invalidateSize();
   map = L.map('map').setView([41.4, 1.9], 10);
