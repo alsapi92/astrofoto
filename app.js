@@ -107,7 +107,7 @@ function showMap(spots, choose) {
   $('spots').innerHTML = real.map((s, i) => `<div class="spot"><h3>${esc(s.name)}</h3>
     <p>${[s.town, s.kind].filter(Boolean).map(esc).join(' · ')}</p>
     <p>${[s.minutes && `${s.minutes} min en coche`, s.altitude && `${s.altitude} m de altitud`, s.sqm && `cielo ${String(s.sqm).replace('.', ',')} SQM estimado`].filter(Boolean).map(esc).join(' · ')}</p>
-    ${[s.notes, s.access].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
+    ${[s.notes, s.access, s.who].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
     ${s.check ? `<p><b class="l1">Por comprobar:</b> ${esc(s.check)}</p>` : ''}
     <div class="row"><a class="btn" href="https://maps.apple.com/?daddr=${+s.lat},${+s.lon}&dirflg=d">Cómo llegar</a>
     <button data-i="${i}">Ver pronóstico aquí</button></div></div>`).join('');
