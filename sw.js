@@ -1,9 +1,9 @@
-const CACHE = 'astrofoto-1';
+const CACHE = 'astrofoto-2';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'core.js', 'config.js', 'spots.json',
   'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'icons/192.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))));
   self.skipWaiting();
 });
 self.addEventListener('activate', e => {
@@ -11,10 +11,10 @@ self.addEventListener('activate', e => {
   self.clients.claim();
 });
 
-// Primero la red, para tener siempre la última versión; la copia guardada sirve sin cobertura.
+// Primero la red y sin la caché de 10 minutos de GitHub Pages, para tener siempre la última versión; la copia guardada sirve sin cobertura.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true })));

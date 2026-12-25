@@ -91,6 +91,11 @@ async function showNights(spot) {
 
 // ---- Mapa ----
 
+// En el iPhone, el enlace web de Google Maps puede quedarse en el navegador; este abre la app.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const appRoute = s => `comgooglemaps://?saddr=&daddr=${+s.lat},${+s.lon}&directionsmode=driving`;
+const webRoute = s => `https://www.google.com/maps/dir/?api=1&destination=${+s.lat}%2C${+s.lon}&travelmode=driving`;
+
 let map;
 function showMap(spots, choose) {
   const real = spots.filter(s => !s.provisional);
@@ -110,8 +115,9 @@ function showMap(spots, choose) {
     ${[s.notes, s.access, s.who].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
     ${s.check ? `<p><b class="l1">Por comprobar:</b> ${esc(s.check)}</p>` : ''}
     ${/^https:\/\//.test(s.source ?? '') ? `<p><a href="${esc(s.source)}" target="_blank" rel="noopener">Ver la publicación</a></p>` : ''}
-    <div class="row"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat}%2C${+s.lon}&travelmode=driving">Cómo llegar</a>
-    <button data-i="${i}">Ver pronóstico aquí</button></div></div>`).join('');
+    <div class="row"><a class="btn" href="${IOS ? appRoute(s) : webRoute(s)}">Cómo llegar</a>
+    <button data-i="${i}">Ver pronóstico aquí</button></div>
+    ${IOS ? `<p class="note"><a href="${webRoute(s)}">Ver la ruta en la web de Google Maps</a></p>` : ''}</div>`).join('');
   $('spots').onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(real[b.dataset.i]); };
 }
 
@@ -167,7 +173,16 @@ setRed(store.get('red') === '1');
 
 // ---- Arranque ----
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.error(e));
+const VERSION = 2; // súbelo junto con CACHE en sw.js al publicar cambios
+$('version').textContent = `Versión ${VERSION}`;
+if ('serviceWorker' in navigator) {
+  // Al llegar una versión nueva se recarga sola, salvo en la primera instalación.
+  let had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(e => console.error(e));
+}
 
 const { spots } = await (await fetch('spots.json')).json();
 let current = spots.find(s => s.name === store.get('spot')) ?? spots.find(s => s.main) ?? spots[0];
