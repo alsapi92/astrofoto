@@ -2,9 +2,8 @@ name: Avisos de astrofoto
 
 on:
   schedule:
-    # Hora UTC. En España: 9:10 y 16:10 en invierno, 10:10 y 17:10 en verano.
-    - cron: '10 8 * * *'
-    - cron: '10 15 * * *'
+    # Cada hora de 6 a 20 UTC. GitHub suele retrasarlas; core.js evita los avisos repetidos.
+    - cron: '23 6-20 * * *'
   workflow_dispatch:
     inputs:
       test_push:

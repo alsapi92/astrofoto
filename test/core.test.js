@@ -80,6 +80,29 @@ test('avisa con tiempo, hace seguimiento y no repite', () => {
   assert.match(r.send[0].title, /^Esta noche: mejora/);
 });
 
+test('las revisiones de cada hora no repiten avisos ni molestan de noche', () => {
+  const sat = '2027-01-09';
+  const night = level => ({ date: sat, level, weekend: true, cloud: 5, start: at(sat, 21), end: at(sat, 23), temp: 5, gust: 9, reason: 'x' });
+  const day = (date, state, level = () => 3) => {
+    const sent = [];
+    for (let h = 7; h < 23; h++) {
+      const r = decide([night(level(h))], state, at(date, h));
+      state = r.state;
+      sent.push(...r.send.map(() => h));
+    }
+    return { sent, state };
+  };
+  let r = day('2027-01-07', {});
+  assert.deepEqual(r.sent, [8]);
+  r = day('2027-01-08', r.state, h => h % 2 ? 3 : 1); // la previsión oscila todo el día
+  assert.ok(r.sent.length <= 2);
+  r = day(sat, r.state);
+  assert.deepEqual(r.sent, [8, 13]);
+  // Si la primera revisión del día llega tarde, el resumen se envía igual.
+  const late = decide([night(3)], { [sat]: { level: 3, last: '2027-01-07am' } }, at('2027-01-08', 17));
+  assert.equal(late.send.length, 1);
+});
+
 test('entre semana solo avisa con dos días y si es muy buena', () => {
   const n = { date: '2027-01-06', level: 3, weekend: false, cloud: 5, start: at('2027-01-06', 21), end: at('2027-01-06', 23), temp: 5, gust: 9, reason: 'x' };
   assert.equal(decide([n], {}, at('2027-01-02', 9)).send.length, 0);

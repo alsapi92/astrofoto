@@ -110,7 +110,7 @@ function showMap(spots, choose) {
     ${[s.notes, s.access, s.who].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
     ${s.check ? `<p><b class="l1">Por comprobar:</b> ${esc(s.check)}</p>` : ''}
     ${/^https:\/\//.test(s.source ?? '') ? `<p><a href="${esc(s.source)}" target="_blank" rel="noopener">Ver la publicación</a></p>` : ''}
-    <div class="row"><a class="btn" href="https://maps.apple.com/?daddr=${+s.lat},${+s.lon}&dirflg=d">Cómo llegar</a>
+    <div class="row"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${+s.lat}%2C${+s.lon}&travelmode=driving">Cómo llegar</a>
     <button data-i="${i}">Ver pronóstico aquí</button></div></div>`).join('');
   $('spots').onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(real[b.dataset.i]); };
 }

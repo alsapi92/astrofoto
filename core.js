@@ -251,9 +251,12 @@ export const fmtDate = date => dayName.format(new Date(date + 'T12:00:00Z'));
 // ---- Avisos ----
 
 // Decide qué avisos tocan. `state` guarda las noches ya anunciadas: { fecha: { level, last } }.
+// GitHub retrasa las revisiones varias horas o se salta alguna, así que se lanza cada hora y
+// aquí se limita a un aviso por noche anunciada y mitad del día, siempre entre las 8 y las 22 h.
 export function decide(nights, state, now) {
   const today = localDate(now), hour = localHour(now), slot = hour < 13 ? 'am' : 'pm';
   const next = {}, send = [];
+  if (hour < 8 || hour >= 22) return { send, state };
   for (const n of nights) {
     const ahead = Math.round((Date.parse(n.date) - Date.parse(today)) / DAY);
     const seen = state[n.date];
@@ -272,9 +275,9 @@ export function decide(nights, state, now) {
     }
     next[n.date] = seen;
     const changed = n.level !== seen.level;
-    // Un resumen cada mañana, otro la tarde del mismo día, y siempre que cambie la nota.
-    const due = seen.last !== today + slot && (slot === 'am' || ahead === 0);
-    if (changed || due) {
+    // Un resumen en la primera revisión del día, otro la tarde del mismo día, y si cambia la nota.
+    const firstToday = !seen.last.startsWith(today);
+    if (seen.last !== today + slot && (changed || firstToday || ahead === 0)) {
       const how = !changed ? `sigue ${LEVELS[n.level]}` : n.level > seen.level ? `mejora a ${LEVELS[n.level]}` : `empeora a ${LEVELS[n.level]}`;
       send.push({ date: n.date, title: `${when}: ${how}`, body: detail });
       next[n.date] = { level: n.level, last: today + slot };
