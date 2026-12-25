@@ -128,6 +128,23 @@ export function darkWindow(date, lat, lon, rules = RULES) {
 
 // Las nubes altas estorban algo menos que las bajas y medias.
 const cloudOf = h => Math.max(h.low, h.mid, h.high * 0.8);
+
+// 0 despejado, 1 algunas nubes, 2 nublado. Usa los mismos límites que la nota de la noche.
+export const cloudKind = (h, rules = RULES) =>
+  cloudOf(h) <= rules.cloudGreat ? 0 : cloudOf(h) <= rules.cloudMaybe ? 1 : 2;
+
+// Horas de la noche (17 a 8 h) agrupadas por tipo: [[[desde, hasta], …], …] en instantes.
+export function cloudSpans(date, hours) {
+  const from = at(date, 17), to = at(addDays(date, 1), 8), out = [[], [], []];
+  for (const h of hours) {
+    if (h.t < from || h.t >= to) continue;
+    const list = out[cloudKind(h)], last = list.at(-1);
+    if (last && last[1] === h.t) last[1] = h.t + 3600000;
+    else list.push([h.t, h.t + 3600000]);
+  }
+  return out;
+}
+
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 
 // Convierte la respuesta de Open-Meteo (timeformat=unixtime) en horas sueltas.

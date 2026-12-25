@@ -1,5 +1,5 @@
 import { VAPID_PUBLIC_KEY } from './config.js';
-import { LEVELS, addDays, at, clock, darkWindow, fmtDate, getHours, isWeekend, localDate, rateNight, RULES } from './core.js';
+import { LEVELS, addDays, at, clock, cloudKind, cloudSpans, darkWindow, fmtDate, getHours, isWeekend, localDate, localHour, rateNight, RULES } from './core.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -8,7 +8,14 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
 };
 
-// ---- Dibujo de una noche: cielo arriba, nubes debajo ----
+// ---- Dibujo de una noche: cielo arriba, nubes hora a hora debajo ----
+
+const CLOUD = 'M7 19.5a5 5 0 0 1-.7-9.95 6.4 6.4 0 0 1 12.3 1.3A4.4 4.4 0 0 1 18 19.5z';
+const ICONS = [
+  '<path d="M12 6.5l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="#8fe3b4"/>',
+  `<path d="${CLOUD}" fill="none" stroke="#a3b5ad" stroke-width="1.8" stroke-linejoin="round"/>`,
+  `<path d="${CLOUD}" fill="#d3dfd9"/>`,
+];
 
 function strip(n, hours) {
   const W = 340, from = at(n.date, 17), to = at(addDays(n.date, 1), 8), x = t => (t - from) / (to - from) * W;
@@ -20,18 +27,28 @@ function strip(n, hours) {
       + (moon ? `<rect x="${x(s.t).toFixed(1)}" y="0" width="${w}" height="34" fill="#d9cfae" opacity="${(moon * 0.75).toFixed(2)}"/>` : '')
       + (day ? `<rect x="${x(s.t).toFixed(1)}" y="0" width="${w}" height="34" fill="#5fa3b8" opacity="${day.toFixed(2)}"/>` : '');
   }).join('');
-  const clouds = hours.filter(h => h.t >= from && h.t < to).map(h => {
-    const c = Math.max(h.low, h.mid, h.high * 0.8), y = 24 * c / 100;
-    return `<rect x="${x(h.t).toFixed(1)}" y="${(66 - y).toFixed(1)}" width="${(W / 15 - 1).toFixed(1)}" height="${y.toFixed(1)}" fill="#8fa39a"/>`;
-  }).join('');
+  const slot = W * 3600000 / (to - from);
+  const inWindow = t => n.start && t + 3600000 > n.start && t < n.end;
+  const clouds = hours.filter(h => h.t >= from && h.t < to).map(h =>
+    `<g transform="translate(${(x(h.t) + slot / 2 - 10).toFixed(1)} 42) scale(.8333)">${ICONS[cloudKind(h)]}</g>`).join('');
   const win = n.start && n.end > n.start
     ? `<rect x="${x(n.start).toFixed(1)}" y="1" width="${(x(n.end) - x(n.start)).toFixed(1)}" height="32" rx="4" fill="none" stroke="#8fe3b4" stroke-width="2"/>` : '';
-  const ticks = [18, 21, 24, 27, 30].map(h => {
-    const t = h < 24 ? at(n.date, h) : at(addDays(n.date, 1), h - 24);
-    return `<text x="${x(t).toFixed(1)}" y="84" text-anchor="middle">${h % 24}h</text>`;
-  }).join('');
-  return `<svg class="strip" viewBox="0 0 ${W} 88" role="img" aria-label="Cielo y nubes de 17 a 8 h">${sky}${win}
-    <line x1="0" x2="${W}" y1="66" y2="66" stroke="#263a34"/>${clouds}${ticks}</svg>`;
+  let ticks = '';
+  for (let t = from; t < to; t += 3600000) {
+    ticks += `<text x="${(x(t) + slot / 2).toFixed(1)}" y="77" text-anchor="middle"${inWindow(t) ? ' class="in"' : ''}>${localHour(t)}</text>`;
+  }
+  return `<svg class="strip" viewBox="0 0 ${W} 82" role="img" aria-label="Cielo y nubes hora a hora, de 17 a 8 h">
+    <g shape-rendering="crispEdges">${sky}</g>${win}${clouds}${ticks}</svg>${cloudText(n, hours)}`;
+}
+
+// Las horas de nubes escritas, con el mismo icono que en el dibujo.
+function cloudText(n, hours) {
+  const spans = cloudSpans(n.date, hours);
+  if (!spans.flat().length) return '<p class="note">Todavía no hay pronóstico de nubes por horas.</p>';
+  const list = new Intl.ListFormat('es');
+  return `<ul class="clouds">${[2, 1, 0].filter(k => spans[k].length).map(k => `<li>
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">${ICONS[k]}</svg>
+    <span><b>${['Despejado', 'Algunas nubes', 'Nublado'][k]}</b> ${list.format(spans[k].map(([a, b]) => `de ${localHour(a)} a ${localHour(b)}&nbsp;h`))}</span></li>`).join('')}</ul>`;
 }
 
 const label = n => n.level === null ? '<span class="level ln">Sin datos</span>'
@@ -173,7 +190,7 @@ setRed(store.get('red') === '1');
 
 // ---- Arranque ----
 
-const VERSION = 2; // súbelo junto con CACHE en sw.js al publicar cambios
+const VERSION = 3; // súbelo junto con CACHE en sw.js al publicar cambios
 $('version').textContent = `Versión ${VERSION}`;
 if ('serviceWorker' in navigator) {
   // Al llegar una versión nueva se recarga sola, salvo en la primera instalación.

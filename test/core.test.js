@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { at, clock, darkWindow, decide, getHours, moonLight, rateNight, sunAltitude } from '../core.js';
+import { at, clock, cloudSpans, darkWindow, decide, getHours, moonLight, rateNight, sunAltitude } from '../core.js';
 
 const LAT = 41.4, LON = 1.9;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} frente a ${b}`);
@@ -63,6 +63,14 @@ test('si Open-Meteo agota su límite usa MET Norway y rellena las horas', async 
   assert.equal(hours[4].low, 30);
   assert.equal(hours[4].gust, null);
   await assert.rejects(getHours(LAT, LON, { get: async () => ({ ok: false, status: 500 }) }), /Open-Meteo.*MET Norway/);
+});
+
+test('agrupa las horas de nubes de la noche', () => {
+  const d = '2027-01-09', low = { 19: 20, 20: 90, 21: 90, 23: 100 };
+  const hours = sky(d, 0).map(h => ({ ...h, low: low[+clock(h.t).slice(0, 2)] ?? 0 }));
+  const text = cloudSpans(d, hours).map(k => k.map(([a, b]) => `${clock(a)}-${clock(b)}`));
+  assert.deepEqual(text, [['17:00-19:00', '22:00-23:00', '00:00-08:00'], ['19:00-20:00'], ['20:00-22:00', '23:00-00:00']]);
+  assert.deepEqual(cloudSpans(d, []), [[], [], []]);
 });
 
 test('avisa con tiempo, hace seguimiento y no repite', () => {
