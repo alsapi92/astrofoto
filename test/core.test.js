@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { at, clock, cloudSpans, darkWindow, decide, getHours, moonHidden, moonLight, rateNight, sunAltitude } from '../core.js';
+import { at, atlasSqm, atlasTile, bortle, clock, cloudSpans, darkWindow, decide, getHours, moonHidden, moonLight, rateNight, sunAltitude } from '../core.js';
 
 const LAT = 41.4, LON = 1.9;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} frente a ${b}`);
@@ -38,6 +38,15 @@ test('horas con la luna escondida', () => {
   assert.equal(last.spans.length, 1); // menguante: escondida hasta que sale de madrugada
   assert.equal(last.spans[0][0], last.sunset);
   assert.ok(last.spans[0][1] < last.sunrise);
+});
+
+test('Bortle y lectura del atlas', () => {
+  assert.deepEqual([21.9, 20.5, 19.78, 19.25, 18.6, 18.03, 17].map(s => bortle(s).level), ['1', '4–5', '5', '5', '6', '7', '8–9']);
+  assert.match(atlasTile(41.28, 1.87), /binary_tile_37_22\.dat\.gz$/);
+  const data = new Int8Array(360001);
+  assert.equal(atlasSqm(data, 41.28, 1.87), 22); // sin luz artificial
+  data[0] = 1; data[1] = 72; // valor 200 en toda la tesela
+  assert.ok(Math.abs(atlasSqm(data, 41.28, 1.87) - (22 - 2.5 * Math.log10(1 + 5 / 195 * (Math.exp(3.9) - 1)))) < 1e-9);
 });
 
 test('las nubes deciden la nota', () => {

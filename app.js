@@ -1,5 +1,5 @@
 import { VAPID_PUBLIC_KEY } from './config.js';
-import { LEVELS, addDays, at, clock, cloudKind, cloudSpans, darkWindow, fmtDate, getHours, isWeekend, localDate, localHour, moonHidden, rateNight, RULES } from './core.js';
+import { LEVELS, addDays, at, atlasSqm, atlasTile, bortle, clock, cloudKind, cloudSpans, darkWindow, fmtDate, getHours, isWeekend, localDate, localHour, moonHidden, rateNight, RULES } from './core.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -84,7 +84,7 @@ async function loadHours(spot) {
 }
 
 async function showNights(spot) {
-  $('place').textContent = spot.name;
+  $('place').textContent = spot.name + (spot.sqm ? ` · Bortle ${bortle(spot.sqm).level}` : '');
   const { hours, source, at: when, old, failed } = await loadHours(spot);
   const today = localDate(Date.now());
   const nights = Array.from({ length: 9 }, (_, i) => rateNight(addDays(today, i), spot.lat, spot.lon, hours));
@@ -149,14 +149,16 @@ function showMap() {
 
 function drawSpots() {
   real = [...privateSpots, ...spots.filter(s => !s.provisional)];
-  $('mapnote').textContent = real.length ? 'Los minutos son sin tráfico y la oscuridad del cielo sale de un modelo: cuanto más alto el SQM, más oscuro.'
+  $('mapnote').textContent = real.length ? 'El Bortle va de 1, el cielo más oscuro, a 9. Es una estimación y puede fallar en un punto. Los minutos son sin tráfico.'
     : 'Todavía no hay spots guardados. Aparecerán aquí cuando termine la búsqueda.';
   pins.clearLayers();
   for (const s of real) pin(s).addTo(pins).bindPopup(`<b>${esc(s.name)}</b><br>${s.private ? 'Sitio privado' : 'Spot para astrofoto'}`);
   $('spots').innerHTML = real.map((s, i) => `<div class="spot"><h3>${esc(s.name)}</h3>
     <p>${s.private ? 'Privado: guardado solo en este dispositivo' : [s.town, s.kind].filter(Boolean).map(esc).join(' · ')}</p>
-    <p>${[s.minutes && `${s.minutes} min en coche`, s.altitude && `${s.altitude} m de altitud`, s.sqm && `cielo ${String(s.sqm).replace('.', ',')} SQM estimado`].filter(Boolean).map(esc).join(' · ')}</p>
-    ${[s.notes, s.access, s.who].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
+    <p>${[s.minutes && `${s.minutes} min en coche`, s.altitude && `${s.altitude} m de altitud`].filter(Boolean).map(esc).join(' · ')}</p>
+    ${s.sqm ? `<p><b class="bortle">Bortle ${bortle(s.sqm).level}</b> ${bortle(s.sqm).name}, ${s.sqm.toFixed(1).replace('.', ',')} SQM en lo alto</p>`
+      : s.private ? '<p>El Bortle se calculará cuando haya conexión.</p>' : ''}
+    ${[s.sky, s.notes, s.access, s.who].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
     ${s.check ? `<p><b class="l1">Por comprobar:</b> ${esc(s.check)}</p>` : ''}
     ${/^https:\/\//.test(s.source ?? '') ? `<p><a href="${esc(s.source)}" target="_blank" rel="noopener">Ver la publicación</a></p>` : ''}
     <div class="row"><a class="btn" href="${IOS ? appRoute(s) : webRoute(s)}">Cómo llegar</a>
@@ -175,6 +177,25 @@ $('spots').onclick = e => {
   if (current.id === s.id) { current = mainSpot(); store.set('spot', current.name); showNights(current); }
   drawSpots();
 };
+
+// El Bortle de un sitio privado se calcula aquí: solo se pide el atlas de toda la región (5° x 5°).
+async function fillSky() {
+  for (const { id, lat, lon } of privateSpots.filter(s => !s.sqm)) {
+    try {
+      const r = await fetch(atlasTile(lat, lon));
+      if (!r.ok) throw new Error(r.status);
+      const data = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      const sqm = +atlasSqm(new Int8Array(data), lat, lon).toFixed(2);
+      if (!Number.isFinite(sqm)) continue;
+      savePrivate(privateSpots.map(s => s.id === id ? { ...s, sqm } : s));
+      if (current.id === id) {
+        current = privateSpots.find(s => s.id === id);
+        $('place').textContent = `${current.name} · Bortle ${bortle(sqm).level}`;
+      }
+      if (map) drawSpots();
+    } catch (e) { console.warn('Sin datos del atlas:', e.message); }
+  }
+}
 
 function setDraft(lat, lon, message) {
   draft?.remove();
@@ -223,6 +244,7 @@ $('form').onsubmit = e => {
   }
   closeForm();
   drawSpots();
+  fillSky();
 };
 
 // ---- Avisos ----
@@ -277,7 +299,7 @@ setRed(store.get('red') === '1');
 
 // ---- Arranque ----
 
-const VERSION = 5; // súbelo junto con CACHE en sw.js al publicar cambios
+const VERSION = 6; // súbelo junto con CACHE en sw.js al publicar cambios
 $('version').textContent = `Versión ${VERSION}`;
 if ('serviceWorker' in navigator) {
   // Al llegar una versión nueva se recarga sola, salvo en la primera instalación.
@@ -303,6 +325,7 @@ function route() {
 addEventListener('hashchange', route);
 route();
 showNights(current);
+fillSky();
 let last = Date.now();
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && Date.now() - last > 1800000) { last = Date.now(); showNights(current); }

@@ -282,6 +282,31 @@ export function fmtHours(h) {
 const dayName = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 export const fmtDate = date => dayName.format(new Date(date + 'T12:00:00Z'));
 
+// ---- Oscuridad del cielo ----
+
+// Clase Bortle orientativa según el brillo del cénit (SQM). Tramos de la tabla de Wikipedia.
+const BORTLE = [[21.76, '1', 'cielo excelente'], [21.6, '2', 'cielo muy oscuro'], [21.3, '3', 'cielo rural'],
+  [20.8, '4', 'cielo rural con algo de luz'], [20.3, '4–5', 'entre rural y suburbano'], [19.25, '5', 'cielo suburbano'],
+  [18.5, '6', 'cielo suburbano claro'], [18, '7', 'casi cielo de ciudad'], [-Infinity, '8–9', 'cielo de ciudad']];
+export function bortle(sqm) {
+  const [, level, name] = BORTLE.find(([min]) => sqm >= min);
+  return { level, name };
+}
+
+// Atlas de contaminación lumínica de D. Lorenz: cada tesela cubre 5° x 5° con 600 x 600 puntos.
+export const atlasTile = (lat, lon) =>
+  `https://djlorenz.github.io/astronomy/binary_tiles/2025/binary_tile_${Math.floor((lon + 180) / 5) + 1}_${Math.floor((lat + 65) / 5) + 1}.dat.gz`;
+
+// `data` es un Int8Array: un valor inicial de 2 bytes y después diferencias, por filas.
+export function atlasSqm(data, lat, lon) {
+  const cell = v => Math.min(600, Math.max(1, Math.round(120 * (v - 5 * Math.floor(v / 5) + 1 / 240))));
+  const ix = cell(lon + 180), iy = cell(lat + 65);
+  let v = 128 * data[0] + data[1];
+  for (let i = 1; i < iy; i++) v += data[600 * i + 1];
+  for (let i = 1; i < ix; i++) v += data[600 * (iy - 1) + 1 + i];
+  return 22 - 2.5 * Math.log10(1 + 5 / 195 * (Math.exp(0.0195 * v) - 1));
+}
+
 // ---- Avisos ----
 
 // Decide qué avisos tocan. `state` guarda las noches ya anunciadas: { fecha: { level, last } }.
