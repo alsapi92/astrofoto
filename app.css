@@ -41,6 +41,15 @@ ul.plain { list-style: disc; padding-left: 20px; } ul.plain li { margin-bottom: 
 #map { height: 52vh; border-radius: 18px; overflow: hidden; background: var(--panel); margin: 12px 0; }
 #map .leaflet-popup-content { color: #111; }
 .pin { background: var(--good); border: 3px solid var(--bg); border-radius: 50%; box-shadow: 0 0 0 2px var(--good); }
+.pin.new { background: var(--mid); box-shadow: 0 0 0 2px var(--mid); }
+#form { background: var(--panel); border-radius: 18px; padding: 16px; margin-bottom: 20px; }
+#form h2 { margin-top: 0; }
+#form button { background: var(--bg); } #form .primary { background: var(--good); }
+#picked { margin: 10px 0; }
+label { display: block; font-weight: 600; margin-bottom: 4px; }
+input { width: 100%; font: inherit; font-size: 16px; min-height: 46px; padding: 10px 12px; margin-bottom: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+#map { scroll-margin-top: calc(env(safe-area-inset-top) + 12px); }
+#add { margin-bottom: 20px; }
 .spot { border-top: 1px solid var(--line); padding: 14px 0; }
 .spot h3 { margin: 0 0 4px; font-size: 17px; }
 .spot p { color: var(--soft); margin-bottom: 8px; }

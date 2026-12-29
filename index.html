@@ -34,6 +34,16 @@
     <h1>Spots para astrofoto</h1>
     <p id="mapnote" class="note"></p>
     <div id="map"></div>
+    <button id="add">Añadir un sitio privado</button>
+    <form id="form" hidden>
+      <h2>Sitio privado</h2>
+      <p>Se guarda solo en este dispositivo y no sale en la web pública. Toca el mapa para marcar el punto o usa tu ubicación.</p>
+      <button type="button" id="locate">Usar mi ubicación actual</button>
+      <p id="picked" class="note" role="status"></p>
+      <label for="spot-name">Nombre</label>
+      <input id="spot-name" maxlength="40" required autocomplete="off" placeholder="Casa">
+      <div class="row"><button class="primary" id="save">Guardar</button><button type="button" id="cancel">Cancelar</button></div>
+    </form>
     <div id="spots"></div>
   </section>
   <section id="avisos" hidden>

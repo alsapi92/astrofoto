@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = {
   get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
+  set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } }, // sin almacenamiento
 };
 
 // ---- Dibujo de una noche: cielo arriba, nubes hora a hora debajo ----
@@ -64,9 +64,11 @@ const facts = n => `<div class="facts">
 // ---- Noches ----
 
 async function loadHours(spot) {
-  const key = `hours:${spot.lat},${spot.lon}`;
+  // De un sitio privado solo se envía la zona (cerca de 1 km), que basta para el pronóstico.
+  const [lat, lon] = [spot.lat, spot.lon].map(v => spot.private ? +v.toFixed(2) : v);
+  const key = `hours:${lat},${lon}`;
   try {
-    const data = { at: Date.now(), ...await getHours(spot.lat, spot.lon) };
+    const data = { at: Date.now(), ...await getHours(lat, lon) };
     store.set(key, JSON.stringify(data));
     return data;
   } catch {
@@ -113,30 +115,109 @@ const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const appRoute = s => `comgooglemaps://?saddr=&daddr=${+s.lat},${+s.lon}&directionsmode=driving`;
 const webRoute = s => `https://www.google.com/maps/dir/?api=1&destination=${+s.lat}%2C${+s.lon}&travelmode=driving`;
 
-let map;
-function showMap(spots, choose) {
-  const real = spots.filter(s => !s.provisional);
+// Los sitios privados viven solo en este dispositivo: nunca van en spots.json, que es público.
+const loadPrivate = () => {
+  try {
+    return JSON.parse(store.get('private') ?? '[]')
+      .filter(s => s.id && s.name && Number.isFinite(s.lat) && Number.isFinite(s.lon)).map(s => ({ ...s, private: true }));
+  } catch { return []; }
+};
+let privateSpots = loadPrivate();
+const savePrivate = list => { privateSpots = list; return store.set('private', JSON.stringify(list)); };
+const pin = (s, extra = '') => L.marker([s.lat, s.lon], {
+  icon: L.divIcon({ className: `pin ${extra}`, iconSize: [22, 22] }), title: s.name,
+});
+
+let map, pins, draft, real = [];
+function showMap() {
+  if (!map) {
+    map = L.map('map').setView([41.4, 1.9], 10);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+    pins = L.layerGroup().addTo(map);
+    map.on('click', e => { if (!$('form').hidden) setDraft(e.latlng.lat, e.latlng.lng, 'Punto marcado. Toca otro lugar del mapa para moverlo.'); });
+    drawSpots();
+    if (real.length) map.fitBounds(real.map(s => [s.lat, s.lon]), { padding: [40, 40], maxZoom: 12 });
+  }
+  map.invalidateSize();
+}
+
+function drawSpots() {
+  real = [...privateSpots, ...spots.filter(s => !s.provisional)];
   $('mapnote').textContent = real.length ? 'Los minutos son sin tráfico y la oscuridad del cielo sale de un modelo: cuanto más alto el SQM, más oscuro.'
     : 'Todavía no hay spots guardados. Aparecerán aquí cuando termine la búsqueda.';
-  if (map) return map.invalidateSize();
-  map = L.map('map').setView([41.4, 1.9], 10);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
-  for (const s of real) {
-    L.marker([s.lat, s.lon], { icon: L.divIcon({ className: 'pin', iconSize: [22, 22] }), title: s.name })
-      .addTo(map).bindPopup(`<b>${esc(s.name)}</b><br>Spot para astrofoto`);
-  }
-  if (real.length) map.fitBounds(real.map(s => [s.lat, s.lon]), { padding: [40, 40], maxZoom: 12 });
+  pins.clearLayers();
+  for (const s of real) pin(s).addTo(pins).bindPopup(`<b>${esc(s.name)}</b><br>${s.private ? 'Sitio privado' : 'Spot para astrofoto'}`);
   $('spots').innerHTML = real.map((s, i) => `<div class="spot"><h3>${esc(s.name)}</h3>
-    <p>${[s.town, s.kind].filter(Boolean).map(esc).join(' · ')}</p>
+    <p>${s.private ? 'Privado: guardado solo en este dispositivo' : [s.town, s.kind].filter(Boolean).map(esc).join(' · ')}</p>
     <p>${[s.minutes && `${s.minutes} min en coche`, s.altitude && `${s.altitude} m de altitud`, s.sqm && `cielo ${String(s.sqm).replace('.', ',')} SQM estimado`].filter(Boolean).map(esc).join(' · ')}</p>
     ${[s.notes, s.access, s.who].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
     ${s.check ? `<p><b class="l1">Por comprobar:</b> ${esc(s.check)}</p>` : ''}
     ${/^https:\/\//.test(s.source ?? '') ? `<p><a href="${esc(s.source)}" target="_blank" rel="noopener">Ver la publicación</a></p>` : ''}
     <div class="row"><a class="btn" href="${IOS ? appRoute(s) : webRoute(s)}">Cómo llegar</a>
-    <button data-i="${i}">Ver pronóstico aquí</button></div>
+    <button data-i="${i}">Ver pronóstico aquí</button>
+    ${s.private ? `<button data-del="${i}">Borrar</button>` : ''}</div>
     ${IOS ? `<p class="note"><a href="${webRoute(s)}">Ver la ruta en la web de Google Maps</a></p>` : ''}</div>`).join('');
-  $('spots').onclick = e => { const b = e.target.closest('[data-i]'); if (b) choose(real[b.dataset.i]); };
 }
+
+$('spots').onclick = e => {
+  const b = e.target.closest('button');
+  if (b?.dataset.i) return choose(real[b.dataset.i]);
+  if (!b?.dataset.del) return;
+  if (b.textContent !== '¿Seguro? Borrar') { b.textContent = '¿Seguro? Borrar'; return; }
+  const s = real[b.dataset.del];
+  savePrivate(privateSpots.filter(p => p.id !== s.id));
+  if (current.id === s.id) { current = mainSpot(); store.set('spot', current.name); showNights(current); }
+  drawSpots();
+};
+
+function setDraft(lat, lon, message) {
+  draft?.remove();
+  draft = pin({ lat, lon, name: 'Nuevo sitio' }, 'new').addTo(map);
+  $('picked').textContent = message;
+  $('save').disabled = false;
+}
+function closeForm() {
+  draft?.remove();
+  draft = null;
+  $('form').reset();
+  $('form').hidden = true;
+  $('add').hidden = false;
+}
+$('add').onclick = () => {
+  $('form').hidden = false;
+  $('add').hidden = true;
+  $('save').disabled = true;
+  $('picked').textContent = 'Aún no has marcado el punto.';
+  $('map').scrollIntoView({ block: 'start' });
+};
+$('cancel').onclick = closeForm;
+$('locate').onclick = () => {
+  if (!navigator.geolocation) { $('picked').textContent = 'Este dispositivo no da la ubicación. Toca el mapa.'; return; }
+  $('picked').textContent = 'Buscando tu ubicación…';
+  navigator.geolocation.getCurrentPosition(({ coords: c }) => {
+    if ($('form').hidden) return;
+    setDraft(c.latitude, c.longitude, `Ubicación marcada, con un margen de unos ${Math.round(c.accuracy)} m. Toca el mapa para ajustarla.`);
+    map.setView([c.latitude, c.longitude], 16);
+  }, e => {
+    $('picked').textContent = e.code === 1
+      ? 'No has dado permiso de ubicación. Actívalo en Ajustes > Privacidad y seguridad > Localización, o toca el mapa.'
+      : 'No se ha podido obtener la ubicación. Toca el mapa para marcar el punto.';
+  }, { enableHighAccuracy: true, timeout: 15000 });
+};
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const name = $('spot-name').value.trim();
+  if (!draft || !name) return;
+  const { lat, lng } = draft.getLatLng();
+  const spot = { id: `p${Date.now()}`, name, lat, lon: lng, private: true };
+  if (!savePrivate([...privateSpots, spot])) {
+    savePrivate(privateSpots.filter(p => p !== spot));
+    $('picked').textContent = 'No se ha podido guardar en este dispositivo.';
+    return;
+  }
+  closeForm();
+  drawSpots();
+};
 
 // ---- Avisos ----
 
@@ -190,7 +271,7 @@ setRed(store.get('red') === '1');
 
 // ---- Arranque ----
 
-const VERSION = 3; // súbelo junto con CACHE en sw.js al publicar cambios
+const VERSION = 4; // súbelo junto con CACHE en sw.js al publicar cambios
 $('version').textContent = `Versión ${VERSION}`;
 if ('serviceWorker' in navigator) {
   // Al llegar una versión nueva se recarga sola, salvo en la primera instalación.
@@ -202,14 +283,15 @@ if ('serviceWorker' in navigator) {
 }
 
 const { spots } = await (await fetch('spots.json')).json();
-let current = spots.find(s => s.name === store.get('spot')) ?? spots.find(s => s.main) ?? spots[0];
-const choose = s => { current = s; store.set('spot', s.name); showNights(s); location.hash = 'noches'; scrollTo(0, 0); };
+const mainSpot = () => spots.find(s => s.main) ?? spots[0];
+let current = [...privateSpots, ...spots].find(s => (s.id ?? s.name) === store.get('spot')) ?? mainSpot();
+const choose = s => { current = s; store.set('spot', s.id ?? s.name); showNights(s); location.hash = 'noches'; scrollTo(0, 0); };
 
 function route() {
   const view = ['noches', 'mapa', 'avisos'].find(v => '#' + v === location.hash) ?? 'noches';
   for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== view;
   for (const a of document.querySelectorAll('nav a')) a.toggleAttribute('aria-current', a.hash === '#' + view);
-  if (view === 'mapa') showMap(spots, choose);
+  if (view === 'mapa') showMap();
   if (view === 'avisos') showPush();
 }
 addEventListener('hashchange', route);
