@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { at, clock, cloudSpans, darkWindow, decide, getHours, moonLight, rateNight, sunAltitude } from '../core.js';
+import { at, clock, cloudSpans, darkWindow, decide, getHours, moonHidden, moonLight, rateNight, sunAltitude } from '../core.js';
 
 const LAT = 41.4, LON = 1.9;
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} frente a ${b}`);
@@ -29,6 +29,15 @@ test('horas locales con cambio de hora', () => {
 test('luna nueva da noche larga y luna llena no', () => {
   assert.ok(darkWindow('2026-08-12', LAT, LON).hours >= 3);
   assert.ok(darkWindow('2026-08-27', LAT, LON).hours < 3);
+});
+
+test('horas con la luna escondida', () => {
+  const full = moonHidden('2026-12-24', LAT, LON), fresh = moonHidden('2026-08-12', LAT, LON), last = moonHidden('2026-12-31', LAT, LON);
+  assert.ok(full.spans.reduce((s, [a, b]) => s + b - a, 0) < 1.5 * 3600000); // luna llena: casi nunca
+  assert.equal(fresh.all, true); // luna nueva: toda la noche
+  assert.equal(last.spans.length, 1); // menguante: escondida hasta que sale de madrugada
+  assert.equal(last.spans[0][0], last.sunset);
+  assert.ok(last.spans[0][1] < last.sunrise);
 });
 
 test('las nubes deciden la nota', () => {

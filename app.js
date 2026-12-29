@@ -1,5 +1,5 @@
 import { VAPID_PUBLIC_KEY } from './config.js';
-import { LEVELS, addDays, at, clock, cloudKind, cloudSpans, darkWindow, fmtDate, getHours, isWeekend, localDate, localHour, rateNight, RULES } from './core.js';
+import { LEVELS, addDays, at, clock, cloudKind, cloudSpans, darkWindow, fmtDate, getHours, isWeekend, localDate, localHour, moonHidden, rateNight, RULES } from './core.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -54,9 +54,15 @@ function cloudText(n, hours) {
 const label = n => n.level === null ? '<span class="level ln">Sin datos</span>'
   : `<span class="level l${n.level}">${LEVELS[n.level][0].toUpperCase() + LEVELS[n.level].slice(1)}</span>`;
 const span = n => n.start && n.hours >= 0.5 ? `Oscuro de ${clock(n.start)} a ${clock(n.end)}` : 'Sin oscuridad útil';
-const facts = n => `<div class="facts">
+const MOON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15.5 3.5a9 9 0 1 0 5 12.6A7.6 7.6 0 0 1 15.5 3.5z" fill="#d9cfae"/></svg>';
+const moonText = n => {
+  const { spans, all } = moonHidden(n.date, current.lat, current.lon);
+  return all ? 'escondida toda la noche' : !spans.length ? 'no se esconde en toda la noche'
+    : `escondida ${new Intl.ListFormat('es').format(spans.map(([a, b]) => `de ${clock(a)} a ${clock(b)}`))}`;
+};
+const facts = n => `<ul class="clouds moon"><li>${MOON}<span><b>Luna al ${Math.round(n.light * 100)} %</b> ${moonText(n)}</span></li></ul>
+  <div class="facts">
   <div><b>${n.cloud ?? '–'}${n.cloud === null ? '' : ' %'}</b>nubes</div>
-  <div><b>${Math.round(n.light * 100)} %</b>luna</div>
   <div><b>${n.temp ?? '–'}${n.temp === undefined ? '' : '°'}</b>mínima</div>
   <div><b>${n.gust ?? n.wind ?? '–'}</b>km/h ${n.gust == null && n.wind != null ? 'viento' : 'racha'}</div></div>
   ${n.dewRisk ? '<p class="note" style="margin:12px 0 0">Riesgo de rocío: lleva la cinta calefactora.</p>' : ''}`;
@@ -271,7 +277,7 @@ setRed(store.get('red') === '1');
 
 // ---- Arranque ----
 
-const VERSION = 4; // súbelo junto con CACHE en sw.js al publicar cambios
+const VERSION = 5; // súbelo junto con CACHE en sw.js al publicar cambios
 $('version').textContent = `Versión ${VERSION}`;
 if ('serviceWorker' in navigator) {
   // Al llegar una versión nueva se recarga sola, salvo en la primera instalación.

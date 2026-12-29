@@ -100,6 +100,23 @@ export function at(date, hour) {
 export const weekday = date => new Date(date + 'T12:00:00Z').getUTCDay();
 export const isWeekend = date => [5, 6].includes(weekday(date)); // noches de viernes y sábado
 
+// Ratos con la luna bajo el horizonte entre la puesta y la salida del sol, con precisión de 5 min.
+export function moonHidden(date, lat, lon) {
+  const HORIZON = -0.83; // borde superior del disco, con la refracción
+  const spans = [];
+  let sunset = null, sunrise = null, start = null;
+  for (let t = at(date, 14), stop = at(addDays(date, 1), 11); t <= stop; t += 300000) {
+    const night = sunAltitude(t, lat, lon) < HORIZON;
+    if (night && sunset === null) sunset = t;
+    const hidden = night && moonAltitude(t, lat, lon) < HORIZON;
+    if (hidden && start === null) start = t;
+    if (!hidden && start !== null) { spans.push([start, t]); start = null; }
+    if (!night && sunset !== null) { sunrise = t; break; }
+  }
+  const all = spans.length === 1 && spans[0][0] === sunset && spans[0][1] === sunrise;
+  return { sunset, sunrise, spans, all };
+}
+
 // ---- Noche ----
 
 // Tramo más largo sin sol ni luna, empezando pronto.

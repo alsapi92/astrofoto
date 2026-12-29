@@ -1,4 +1,4 @@
-const CACHE = 'astrofoto-4';
+const CACHE = 'astrofoto-5';
 const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'core.js', 'config.js', 'spots.json',
   'manifest.webmanifest', 'vendor/leaflet.js', 'vendor/leaflet.css', 'icons/192.png'];
 
