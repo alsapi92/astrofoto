@@ -41,7 +41,7 @@ test('horas con la luna escondida', () => {
 });
 
 test('Bortle y lectura del atlas', () => {
-  assert.deepEqual([21.9, 20.5, 19.78, 19.25, 18.6, 18.03, 17].map(s => bortle(s).level), ['1', '4–5', '5', '5', '6', '7', '8–9']);
+  assert.deepEqual([21.9, 21.64, 21.4, 20.5, 19.78, 19.25, 18.6, 18.03, 17].map(s => bortle(s).level), ['1', '2–3', '3', '4–5', '5', '5', '6', '7', '8–9']);
   assert.match(atlasTile(41.28, 1.87), /binary_tile_37_22\.dat\.gz$/);
   const data = new Int8Array(360001);
   assert.equal(atlasSqm(data, 41.28, 1.87), 22); // sin luz artificial

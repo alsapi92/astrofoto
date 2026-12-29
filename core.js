@@ -284,8 +284,9 @@ export const fmtDate = date => dayName.format(new Date(date + 'T12:00:00Z'));
 
 // ---- Oscuridad del cielo ----
 
-// Clase Bortle orientativa según el brillo del cénit (SQM). Tramos de la tabla de Wikipedia.
-const BORTLE = [[21.76, '1', 'cielo excelente'], [21.6, '2', 'cielo muy oscuro'], [21.3, '3', 'cielo rural'],
+// Clase Bortle orientativa según el brillo del cénit (SQM). Tramos de la tabla de Wikipedia, salvo
+// el 2–3: entre 21,5 y 21,75 la diferencia es menor que el error de la estimación.
+const BORTLE = [[21.76, '1', 'cielo excelente'], [21.75, '2', 'cielo muy oscuro'], [21.5, '2–3', 'cielo muy oscuro'], [21.3, '3', 'cielo rural'],
   [20.8, '4', 'cielo rural con algo de luz'], [20.3, '4–5', 'entre rural y suburbano'], [19.25, '5', 'cielo suburbano'],
   [18.5, '6', 'cielo suburbano claro'], [18, '7', 'casi cielo de ciudad'], [-Infinity, '8–9', 'cielo de ciudad']];
 export function bortle(sqm) {

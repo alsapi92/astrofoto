@@ -341,7 +341,7 @@ setRed(store.get('red') === '1');
 
 // ---- Arranque ----
 
-const VERSION = 7; // súbelo junto con CACHE en sw.js al publicar cambios
+const VERSION = 8; // súbelo junto con CACHE en sw.js al publicar cambios
 $('version').textContent = `Versión ${VERSION}`;
 if ('serviceWorker' in navigator) {
   // Al llegar una versión nueva se recarga sola, salvo en la primera instalación.
