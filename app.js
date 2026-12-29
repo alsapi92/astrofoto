@@ -147,34 +147,76 @@ function showMap() {
   map.invalidateSize();
 }
 
+// Lo que se decide sobre cada sugerencia se guarda en este dispositivo: { id: 'si' | 'no' }.
+let picks = {};
+try { picks = JSON.parse(store.get('picks')) ?? {}; } catch { /* se empieza de cero */ }
+const decidePick = (id, value) => {
+  if (value) picks[id] = value; else delete picks[id];
+  store.set('picks', JSON.stringify(picks));
+};
+
 function drawSpots() {
-  real = [...privateSpots, ...spots.filter(s => !s.provisional)];
-  $('mapnote').textContent = real.length ? 'El Bortle va de 1, el cielo más oscuro, a 9. Es una estimación y puede fallar en un punto. Los minutos son sin tráfico.'
-    : 'Todavía no hay spots guardados. Aparecerán aquí cuando termine la búsqueda.';
+  const pending = suggestions.filter(s => !picks[s.id]), dropped = suggestions.filter(s => picks[s.id] === 'no');
+  const mine = [...privateSpots, ...spots.filter(s => !s.provisional), ...suggestions.filter(s => picks[s.id] === 'si')];
+  real = [...mine, ...pending];
+  $('mapnote').textContent = 'El Bortle va de 1, el cielo más oscuro, a 9. Es una estimación y puede fallar en un punto. Los minutos son sin tráfico.'
+    + (pending.length ? ' En amarillo, las sugerencias.' : '');
   pins.clearLayers();
-  for (const s of real) pin(s).addTo(pins).bindPopup(`<b>${esc(s.name)}</b><br>${s.private ? 'Sitio privado' : 'Spot para astrofoto'}`);
-  $('spots').innerHTML = real.map((s, i) => `<div class="spot"><h3>${esc(s.name)}</h3>
-    <p>${s.private ? 'Privado: guardado solo en este dispositivo' : [s.town, s.kind].filter(Boolean).map(esc).join(' · ')}</p>
-    <p>${[s.minutes && `${s.minutes} min en coche`, s.altitude && `${s.altitude} m de altitud`].filter(Boolean).map(esc).join(' · ')}</p>
+  real.forEach((s, i) => pin(s, i < mine.length ? '' : 'new').addTo(pins).bindPopup(`<b>${esc(s.name)}</b><br>
+    ${s.private ? 'Sitio privado' : i < mine.length ? 'Spot para astrofoto' : 'Sugerencia'}${s.sqm ? ` · Bortle ${bortle(s.sqm).level}` : ''}<br>
+    <button class="go" data-go="${i}">Ver ficha</button>`));
+  $('spots').innerHTML = mine.map((s, i) => card(s, i)).join('');
+  $('suggested').hidden = !pending.length && !dropped.length;
+  $('sug-count').textContent = pending.length ? `${pending.length} por decidir. Son candidatos sin visitar.` : 'Ya has decidido sobre todas.';
+  $('sug-list').innerHTML = pending.map((s, i) => card(s, mine.length + i, true)).join('');
+  $('restore').hidden = !dropped.length;
+  $('restore').textContent = `Recuperar eliminadas (${dropped.length})`;
+}
+
+const card = (s, i, pending) => `<div class="spot" id="spot-${i}"><h3>${esc(s.name)}</h3>
+    <p>${s.private ? 'Privado: guardado solo en este dispositivo' : [s.town, picks[s.id] === 'si' ? 'sugerencia aceptada' : s.kind].filter(Boolean).map(esc).join(' · ')}</p>
+    <p>${[s.minutes && `${fmtMinutes(s.minutes)} en coche`, s.altitude && `${s.altitude} m de altitud`].filter(Boolean).map(esc).join(' · ')}</p>
     ${s.sqm ? `<p><b class="bortle">Bortle ${bortle(s.sqm).level}</b> ${bortle(s.sqm).name}, ${s.sqm.toFixed(1).replace('.', ',')} SQM en lo alto</p>`
       : s.private ? '<p>El Bortle se calculará cuando haya conexión.</p>' : ''}
     ${[s.sky, s.notes, s.access, s.who].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}
     ${s.check ? `<p><b class="l1">Por comprobar:</b> ${esc(s.check)}</p>` : ''}
     ${/^https:\/\//.test(s.source ?? '') ? `<p><a href="${esc(s.source)}" target="_blank" rel="noopener">Ver la publicación</a></p>` : ''}
+    ${pending ? `<div class="row"><button class="primary" data-yes="${i}">Aceptar</button><button data-no="${i}">Eliminar</button></div>` : ''}
     <div class="row"><a class="btn" href="${IOS ? appRoute(s) : webRoute(s)}">Cómo llegar</a>
     <button data-i="${i}">Ver pronóstico aquí</button>
-    ${s.private ? `<button data-del="${i}">Borrar</button>` : ''}</div>
-    ${IOS ? `<p class="note"><a href="${webRoute(s)}">Ver la ruta en la web de Google Maps</a></p>` : ''}</div>`).join('');
-}
+    ${s.private ? `<button data-del="${i}">Borrar</button>` : picks[s.id] === 'si' ? `<button data-no="${i}">Quitar</button>` : ''}</div>
+    ${IOS ? `<p class="note"><a href="${webRoute(s)}">Ver la ruta en la web de Google Maps</a></p>` : ''}</div>`;
 
-$('spots').onclick = e => {
+const fmtMinutes = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+const leave = id => { // el pronóstico no se queda en un sitio que ya no está
+  if (current.id !== id) return;
+  current = mainSpot();
+  store.set('spot', current.name);
+  showNights(current);
+};
+
+$('mapa').addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (b?.dataset.i) return choose(real[b.dataset.i]);
-  if (!b?.dataset.del) return;
+  if (!b) return;
+  const { i, go, yes, no, del } = b.dataset;
+  if (i) return choose(real[i]);
+  if (go) return $(`spot-${go}`).scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (yes) { decidePick(real[yes].id, 'si'); return drawSpots(); }
+  if (no) {
+    const { id } = real[no];
+    decidePick(id, 'no');
+    leave(id);
+    return drawSpots();
+  }
+  if (!del) return;
   if (b.textContent !== '¿Seguro? Borrar') { b.textContent = '¿Seguro? Borrar'; return; }
-  const s = real[b.dataset.del];
-  savePrivate(privateSpots.filter(p => p.id !== s.id));
-  if (current.id === s.id) { current = mainSpot(); store.set('spot', current.name); showNights(current); }
+  const { id } = real[del];
+  savePrivate(privateSpots.filter(p => p.id !== id));
+  leave(id);
+  drawSpots();
+});
+$('restore').onclick = () => {
+  for (const s of suggestions) if (picks[s.id] === 'no') decidePick(s.id, null);
   drawSpots();
 };
 
@@ -299,7 +341,7 @@ setRed(store.get('red') === '1');
 
 // ---- Arranque ----
 
-const VERSION = 6; // súbelo junto con CACHE en sw.js al publicar cambios
+const VERSION = 7; // súbelo junto con CACHE en sw.js al publicar cambios
 $('version').textContent = `Versión ${VERSION}`;
 if ('serviceWorker' in navigator) {
   // Al llegar una versión nueva se recarga sola, salvo en la primera instalación.
@@ -310,9 +352,9 @@ if ('serviceWorker' in navigator) {
   }).catch(e => console.error(e));
 }
 
-const { spots } = await (await fetch('spots.json')).json();
+const { spots, suggestions = [] } = await (await fetch('spots.json')).json();
 const mainSpot = () => spots.find(s => s.main) ?? spots[0];
-let current = [...privateSpots, ...spots].find(s => (s.id ?? s.name) === store.get('spot')) ?? mainSpot();
+let current = [...privateSpots, ...spots, ...suggestions.filter(s => picks[s.id] !== 'no')].find(s => (s.id ?? s.name) === store.get('spot')) ?? mainSpot();
 const choose = s => { current = s; store.set('spot', s.id ?? s.name); showNights(s); location.hash = 'noches'; scrollTo(0, 0); };
 
 function route() {

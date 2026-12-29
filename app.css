@@ -53,6 +53,9 @@ input { width: 100%; font: inherit; font-size: 16px; min-height: 46px; padding: 
 #add { margin-bottom: 20px; }
 .spot { border-top: 1px solid var(--line); padding: 14px 0; }
 .bortle { color: var(--ink); }
+.spot { scroll-margin-top: calc(env(safe-area-inset-top) + 8px); }
+.spot .row { margin-top: 10px; }
+#map .go { min-height: 36px; padding: 4px 12px; margin-top: 8px; }
 .spot h3 { margin: 0 0 4px; font-size: 17px; }
 .spot p { color: var(--soft); margin-bottom: 8px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
